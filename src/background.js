@@ -12,10 +12,24 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-chrome.action.onClicked.addListener((tab) => {
-  chrome.scripting.executeScript({
+chrome.action.onClicked.addListener(async (tab) => {
+  const results = await chrome.scripting.executeScript({
     target: { tabId: tab.id, allFrames: true },
     files: ["script.js"],
+  });
+  const frames = results.filter(({ result }) => result);
+  const target =
+    frames.find(({ result }) => result.inPictureInPicture) ||
+    frames
+      .filter(({ result }) => result.videoArea !== null)
+      .sort((f1, f2) => f2.result.videoArea - f1.result.videoArea)[0];
+  if (!target) {
+    return;
+  }
+  // Still within the action click's user activation, which requestPictureInPicture needs.
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id, frameIds: [target.frameId] },
+    func: () => togglePictureInPicture(),
   });
 });
 

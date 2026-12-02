@@ -12,15 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+function getVideoArea(video) {
+  const rect = video.getClientRects()[0] || { width: 0, height: 0 };
+  return rect.width * rect.height;
+}
+
 function findLargestPlayingVideo() {
   const videos = Array.from(document.querySelectorAll('video'))
     .filter(video => video.readyState != 0)
     .filter(video => video.disablePictureInPicture == false)
-    .sort((v1, v2) => {
-      const v1Rect = v1.getClientRects()[0]||{width:0,height:0};
-      const v2Rect = v2.getClientRects()[0]||{width:0,height:0};
-      return ((v2Rect.width * v2Rect.height) - (v1Rect.width * v1Rect.height));
-    });
+    .sort((v1, v2) => getVideoArea(v2) - getVideoArea(v1));
 
   if (videos.length === 0) {
     return;
@@ -31,34 +32,38 @@ function findLargestPlayingVideo() {
 
 async function requestPictureInPicture(video) {
   await video.requestPictureInPicture();
-  video.setAttribute('__pip__', true);
-  video.addEventListener('leavepictureinpicture', event => {
-    video.removeAttribute('__pip__');
-  }, { once: true });
-  new ResizeObserver(maybeUpdatePictureInPictureVideo).observe(video);
+  const observer = new ResizeObserver(maybeUpdatePictureInPictureVideo);
+  observer.observe(video);
+  video.addEventListener('leavepictureinpicture', () => observer.disconnect(), { once: true });
 }
 
 function maybeUpdatePictureInPictureVideo(entries, observer) {
-  const observedVideo = entries[0].target;
-  if (!document.querySelector('[__pip__]')) {
-    observer.unobserve(observedVideo);
+  if (!document.pictureInPictureElement) {
+    observer.disconnect();
     return;
   }
   const video = findLargestPlayingVideo();
-  if (video && !video.hasAttribute('__pip__')) {
-    observer.unobserve(observedVideo);
+  if (video && video !== document.pictureInPictureElement) {
+    observer.disconnect();
     requestPictureInPicture(video);
   }
 }
 
-(async () => {
+// Run by background.js only in the frame it picks from the result below.
+function togglePictureInPicture() {
+  if (document.pictureInPictureElement) {
+    return document.exitPictureInPicture();
+  }
   const video = findLargestPlayingVideo();
-  if (!video) {
-    return;
+  if (video) {
+    return requestPictureInPicture(video);
   }
-  if (video.hasAttribute('__pip__')) {
-    document.exitPictureInPicture();
-    return;
-  }
-  await requestPictureInPicture(video);
+}
+
+(() => {
+  const video = findLargestPlayingVideo();
+  return {
+    inPictureInPicture: Boolean(document.pictureInPictureElement),
+    videoArea: video ? getVideoArea(video) : null,
+  };
 })();

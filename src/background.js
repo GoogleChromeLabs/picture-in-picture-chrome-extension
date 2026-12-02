@@ -53,6 +53,7 @@ chrome.runtime.onStartup.addListener(async () => {
 chrome.contextMenus.onClicked.addListener(({ checked: autoPip }) => {
   chrome.storage.local.set({ autoPip });
   updateContentScripts(autoPip);
+  updateOpenTabs(autoPip);
 });
 
 async function updateContentScripts(autoPip) {
@@ -72,4 +73,16 @@ async function updateContentScripts(autoPip) {
       runAt: "document_start"
     }]);
   }
+}
+
+// Registered content scripts only reach pages loaded afterwards. autoPip.js is not
+// injected late because it would override the page's own enterpictureinpicture handler.
+async function updateOpenTabs(autoPip) {
+  const tabs = await chrome.tabs.query({});
+  // allSettled: some tabs can't be scripted (chrome:// pages, discarded tabs).
+  await Promise.allSettled(tabs.map((tab) => chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: (enabled) => { globalThis.autoPipEnabled = enabled; },
+    args: [autoPip],
+  })));
 }

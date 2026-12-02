@@ -31,6 +31,10 @@ function findLargestPlayingVideo() {
 
 // Request video to automatically enter picture-in-picture when eligible.
 navigator.mediaSession.setActionHandler("enterpictureinpicture", () => {
+  // Flipped by background.js for open pages; removing the handler instead could clear the page's own.
+  if (globalThis.autoPipEnabled === false) {
+    return;
+  }
   const video = findLargestPlayingVideo();
   if (video) {
     video.requestPictureInPicture();

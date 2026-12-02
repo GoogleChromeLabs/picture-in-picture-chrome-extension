@@ -47,8 +47,6 @@ chrome.runtime.onInstalled.addListener(async () => {
 
 chrome.runtime.onStartup.addListener(async () => {
   const { autoPip } = await chrome.storage.local.get({ autoPip: true });
-  chrome.action.setBadgeBackgroundColor({ color: "#4285F4" });
-  chrome.action.setBadgeTextColor({ color: "#fff" });
   updateContentScripts(autoPip);
 });
 
@@ -57,17 +55,21 @@ chrome.contextMenus.onClicked.addListener(({ checked: autoPip }) => {
   updateContentScripts(autoPip);
 });
 
-function updateContentScripts(autoPip) {
+async function updateContentScripts(autoPip) {
   chrome.action.setTitle({title: `Automatic picture-in-picture (${autoPip ? "on" : "off"})`});
   chrome.action.setBadgeText({ text: autoPip ? "★" : "" });
-  if (!autoPip) {
-    chrome.scripting.unregisterContentScripts({ ids: ["autoPip"] });
-    return;
+  chrome.action.setBadgeBackgroundColor({ color: "#4285F4" });
+  chrome.action.setBadgeTextColor({ color: "#fff" });
+  // Registered scripts persist across sessions, so registering again would fail.
+  const [registered] = await chrome.scripting.getRegisteredContentScripts({ ids: ["autoPip"] });
+  if (!autoPip && registered) {
+    await chrome.scripting.unregisterContentScripts({ ids: ["autoPip"] });
+  } else if (autoPip && !registered) {
+    await chrome.scripting.registerContentScripts([{
+      id: "autoPip",
+      js: ["autoPip.js"],
+      matches: ["<all_urls>"],
+      runAt: "document_start"
+    }]);
   }
-  chrome.scripting.registerContentScripts([{
-    id: "autoPip",
-    js: ["autoPip.js"],
-    matches: ["<all_urls>"],
-    runAt: "document_start"
-  }])
 }

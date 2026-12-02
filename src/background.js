@@ -21,8 +21,9 @@ chrome.action.onClicked.addListener(async (tab) => {
   const target =
     frames.find(({ result }) => result.inPictureInPicture) ||
     frames
-      .filter(({ result }) => result.videoArea !== null)
-      .sort((f1, f2) => f2.result.videoArea - f1.result.videoArea)[0];
+      .filter(({ result }) => result.video)
+      .map(({ frameId, result: { video } }) => ({ frameId, ...video }))
+      .sort((v1, v2) => (v2.visibleArea - v1.visibleArea) || (v2.area - v1.area))[0];
   if (!target) {
     return;
   }

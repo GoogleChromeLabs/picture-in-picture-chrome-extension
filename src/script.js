@@ -17,11 +17,23 @@ function getVideoArea(video) {
   return rect.width * rect.height;
 }
 
+// Feeds such as reels keep same-sized off-screen or hidden videos in the DOM.
+function getVisibleVideoArea(video) {
+  if (!video.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+    return 0;
+  }
+  const rect = video.getBoundingClientRect();
+  const width = Math.min(rect.right, innerWidth) - Math.max(rect.left, 0);
+  const height = Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0);
+  return Math.max(0, width) * Math.max(0, height);
+}
+
 function findLargestPlayingVideo() {
   const videos = Array.from(document.querySelectorAll('video'))
     .filter(video => video.readyState != 0)
     .filter(video => video.disablePictureInPicture == false)
-    .sort((v1, v2) => getVideoArea(v2) - getVideoArea(v1));
+    .sort((v1, v2) =>
+      (getVisibleVideoArea(v2) - getVisibleVideoArea(v1)) || (getVideoArea(v2) - getVideoArea(v1)));
 
   if (videos.length === 0) {
     return;
@@ -64,6 +76,6 @@ function togglePictureInPicture() {
   const video = findLargestPlayingVideo();
   return {
     inPictureInPicture: Boolean(document.pictureInPictureElement),
-    videoArea: video ? getVideoArea(video) : null,
+    video: video ? { visibleArea: getVisibleVideoArea(video), area: getVideoArea(video) } : null,
   };
 })();
